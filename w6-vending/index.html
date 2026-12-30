@@ -120,6 +120,27 @@ const customers = [
 ];
 let idx = 0, score = 0, total = 0, locked = false, logs = [];
 const $ = id => document.getElementById(id);
+let actx = null;
+function beep(freqs, type = "sine"){
+  // 短音示範：用瀏覽器內建的 Web Audio，不需要外部音檔
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    actx = actx || new AC();
+    if(actx.state === "suspended") actx.resume();
+    let t = actx.currentTime;
+    freqs.forEach(f => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.2, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (type === "sawtooth" ? 0.4 : 0.3));
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + 0.45);
+      t += 0.16;
+    });
+  } catch(e) {}
+}
 const resetLights = () => { ["lampRecv","lampBusy","lampDone"].forEach(id => $(id).classList.remove("on")); $("slot").classList.remove("drop"); };
 function render(){
   locked = false;
@@ -151,11 +172,13 @@ function choose(i){
   // 回饋動畫：收到 → 正在做 → 完成
   $("lampRecv").classList.add("on");
   if(ch.cls === "ok"){
+    beep([880, 1320], "sine");
     setTimeout(()=>{ $("lampBusy").classList.add("on"); }, 350);
     setTimeout(()=>{ $("lampDone").classList.add("on"); $("slot").classList.add("drop"); }, 850);
     score++;
   } else {
-    // 選錯：模擬客人卡住的沉默
+    // 選錯：模擬客人卡住的沉默，只發一聲低音
+    beep([160], "sawtooth");
     logs.push(`${c.id}：${ch.label} → ${ch.fb}`);
     $("log").innerHTML = `<b>無聲紀錄</b>：` + logs.map(x=>"・"+x).join("<br>");
   }
