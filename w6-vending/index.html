@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>無聲販賣機 — 當一次販賣機的頭腦</title>
+<style>
+  :root{--ink:#16202b;--panel:#1d2b38;--line:#3b4d5e;--gold:#ffc857;--mint:#72e0c5;--red:#ff6b6b;--paper:#f6f4ee}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#2a3e50,#0f1821 70%);color:#eef4f8;font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;display:flex;justify-content:center;align-items:flex-start;padding:24px 14px}
+  .wrap{width:min(980px,100%)}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+  h1{font-size:clamp(22px,4vw,34px);margin:0;letter-spacing:.04em}
+  h1 small{display:block;font-size:13px;color:#9bb3c7;font-weight:400;margin-top:6px;letter-spacing:.08em}
+  .badge{border:1px solid var(--line);border-radius:999px;padding:8px 14px;color:#b9cde0;font-size:13px;background:#15212b}
+  .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .machine{background:linear-gradient(160deg,#254055,#13202c);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 24px 70px rgba(0,0,0,.35);position:relative;overflow:hidden}
+  .machine:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,rgba(255,255,255,.025) 0 2px,transparent 2px 5px);pointer-events:none}
+  .screen{background:#08131d;border:2px solid #3d5a70;border-radius:12px;padding:16px;min-height:120px;position:relative;z-index:1;box-shadow:inset 0 0 24px rgba(0,0,0,.6)}
+  .screen .who{color:var(--mint);font-size:12px;letter-spacing:.14em}
+  .screen .say{font-size:clamp(17px,2.2vw,22px);line-height:1.55;margin-top:8px;font-weight:700}
+  .lights{display:flex;gap:13px;justify-content:center;margin:22px 0 10px}
+  .lamp{width:54px;height:54px;border-radius:50%;border:2px solid #415b70;background:#1b2c3a;display:flex;align-items:center;justify-content:center;font-size:11px;color:#8da6ba;transition:.25s}
+  .lamp.on{box-shadow:0 0 22px 7px currentColor;color:#0b1520}
+  .lamp.on.green{background:#58e0a6;color:#0b1520}
+  .lamp.on.gold{background:#ffc857;color:#1b1600}
+  .lamp.on.red{background:#ff7777;color:#2a0000}
+  .slot{height:54px;margin:14px auto 0;width:70%;border-radius:10px 10px 16px 16px;border:2px solid #3a5367;background:linear-gradient(#0b141d,#142331);display:flex;align-items:center;justify-content:center;color:#6f8aa0;font-size:12px;letter-spacing:.2em}
+  .slot.drop{background:linear-gradient(#162a3a,#0e1a24);color:var(--gold);border-color:var(--gold)}
+  .side{background:var(--paper);color:#182431;border-radius:22px;padding:20px;box-shadow:0 24px 70px rgba(0,0,0,.3)}
+  .side h2{margin:0 0 4px;font-size:18px}
+  .side p.lead{margin:0 0 14px;color:#516070;font-size:13px;line-height:1.6}
+  .progress{display:flex;gap:6px;margin-bottom:14px}
+  .dot{flex:1;height:6px;background:#d8d3c8;border-radius:9px}
+  .dot.done{background:#2f7a65}.dot.now{background:#d5892b}.dot.bad{background:#b84343}
+  .choices{display:grid;gap:9px}
+  button.choice{appearance:none;border:1px solid #cfd6da;background:#fff;border-radius:12px;padding:12px 14px;text-align:left;cursor:pointer;font:inherit;color:#172430;line-height:1.55;transition:.15s}
+  button.choice:hover{border-color:#2f7a65;transform:translateY(-1px);box-shadow:0 6px 16px rgba(0,0,0,.08)}
+  button.choice:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+  button.choice b{display:block;font-size:14px;margin-bottom:2px}
+  button.choice span{font-size:12.5px;color:#56636f}
+  .feedback{margin-top:14px;border-left:4px solid #2f7a65;background:#eef5f1;padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.6;display:none}
+  .feedback.show{display:block}
+  .feedback.bad{border-color:#b84343;background:#fbf0ef}
+  .meta{display:flex;justify-content:space-between;font-size:12px;color:#6d7a86;margin-top:10px}
+  .log{margin-top:14px;background:#fff;border:1px dashed #c8c2b5;border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.7;color:#46525d;max-height:150px;overflow:auto}
+  .log b{color:#1f2d3a}
+  .next{margin-top:12px;width:100%;border:0;background:#1d3446;color:#fff;border-radius:12px;padding:12px;font:inherit;font-weight:700;cursor:pointer;display:none}
+  .next.show{display:block}
+  .result{display:none;margin-top:12px;background:#12202c;color:#eaf2f8;border-radius:14px;padding:14px}
+  .result.show{display:block}
+  .result h3{margin:0 0 6px;color:var(--gold)}
+  .result p{margin:4px 0;font-size:13px;line-height:1.6}
+  .foot{margin-top:14px;color:#9bb3c7;font-size:12px;line-height:1.7}
+  .foot a{color:#bfe9ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>無聲販賣機<small>你當販賣機的頭腦：三位客人，你要用燈、聲音和字讓他安心</small></h1>
+    <div class="badge" id="progressBadge">第 1 / 3 位客人</div>
+  </header>
+  <div class="grid">
+    <section class="machine" aria-label="販賣機">
+      <div class="screen">
+        <div class="who" id="who">客人</div>
+        <div class="say" id="say">走到販賣機前面。</div>
+      </div>
+      <div class="lights" aria-label="燈號">
+        <div class="lamp green" id="lampRecv">收到</div>
+        <div class="lamp gold" id="lampBusy">正在做</div>
+        <div class="lamp red" id="lampDone">完成</div>
+      </div>
+      <div class="slot" id="slot">取 物 口</div>
+    </section>
+    <section class="side">
+      <h2 id="sideTitle">你要怎麼回應？</h2>
+      <p class="lead" id="sideLead">每一次選擇，都會決定他知不知道：「我收到了」「我在做」「我做完了」。</p>
+      <div class="progress"><div class="dot now" id="d0"></div><div class="dot" id="d1"></div><div class="dot" id="d2"></div></div>
+      <div class="choices" id="choices"></div>
+      <div class="feedback" id="feedback"></div>
+      <div class="log" id="log"><b>無聲紀錄</b>：目前沒有客人卡住。</div>
+      <button class="next" id="next">下一位客人 →</button>
+      <div class="result" id="result"></div>
+      <div class="foot">不用滑鼠也可以：按 <b>1</b>、<b>2</b>、<b>3</b> 選回應，按 <b>Enter</b> 看下一位。<br>這是 I3840 W6 回家補作業（自己設計）的成品；原始檔放在 <a href="../">i3840-makeup</a>。</div>
+    </section>
+  </div>
+</div>
+<script>
+const customers = [
+  {
+    id:"趕時間的上班族 林小姐", say:"「捷運再兩分鐘就要開了，我要一瓶最冰的運動飲料。」",
+    lead:"她已經投了錢、按了鈕，正在看機器。你要先讓她確定哪一件事？",
+    choices:[
+      {label:"亮綠燈＋短音「叮」＋螢幕：「收到了，正在拿飲料」", good:true, fb:"她看了燈一眼，肩膀放下來：「好，有反應就好。」", cls:"ok"},
+      {label:"只有螢幕上一行小字：「處理中」", good:false, fb:"她低頭找了一下才看到字，心裡想：「它到底收到了沒？」", cls:"bad"},
+      {label:"什麼都不做，等飲料掉下來", good:false, fb:"她站在前面三秒，開始想：「是不是我按錯了？」", cls:"bad"}
+    ]
+  },
+  {
+    id:"七十歲、看不清楚的阿嬤", say:"「我想買第二排那個……字太小了，我看不清楚。」",
+    lead:"阿嬤眼睛不好、手也比較不靈活。哪一種回應，她才收得到？",
+    choices:[
+      {label:"放大字幕＋語音唸出：「第二排，無糖綠茶，正在掉下來」", good:true, fb:"阿嬤笑了一下：「有聽到，是綠茶。」她把手伸到取物口。", cls:"ok"},
+      {label:"只亮燈，不出聲也不出字", good:false, fb:"阿嬤看到燈亮了，但不確定是不是自己的，手停在半空中。", cls:"bad"},
+      {label:"直接掉一瓶，什麼都不說", good:false, fb:"「咚」一聲，她嚇了一跳；不知道掉出來的是不是她要的那一瓶。", cls:"bad"}
+    ]
+  },
+  {
+    id:"買「老樣子」的常客 王先生", say:"「老樣子，無糖綠茶。」",
+    lead:"他每次都買同一瓶。你要怎麼讓他確定你記得，又不會太武斷？",
+    choices:[
+      {label:"螢幕：「王先生，老樣子無糖綠茶？」＋等他按 A 確認", good:true, fb:"他按了 A：「對，就是這瓶。」機器才掉下來。", cls:"ok"},
+      {label:"直接掉一瓶無糖綠茶，不用問", good:false, fb:"他愣了一下：「今天是這瓶沒錯，但你怎麼知道？」", cls:"bad"},
+      {label:"每次重新問他十個問題", good:false, fb:"他嘆了一口氣：「我每天都買同一瓶耶。」", cls:"bad"}
+    ]
+  }
+];
+let idx = 0, score = 0, total = 0, locked = false, logs = [];
+const $ = id => document.getElementById(id);
+const resetLights = () => { ["lampRecv","lampBusy","lampDone"].forEach(id => $(id).classList.remove("on")); $("slot").classList.remove("drop"); };
+function render(){
+  locked = false;
+  const c = customers[idx];
+  $("progressBadge").textContent = `第 ${idx+1} / 3 位客人`;
+  $("who").textContent = c.id;
+  $("say").textContent = c.say;
+  $("sideTitle").textContent = "你要怎麼回應？";
+  $("sideLead").textContent = c.lead;
+  $("feedback").className = "feedback"; $("feedback").textContent = "";
+  $("next").classList.remove("show");
+  resetLights();
+  for(let i=0;i<3;i++){ $("d"+i).className = "dot" + (i<idx ? " done" : i===idx ? " now" : ""); }
+  const box = $("choices"); box.innerHTML = "";
+  c.choices.forEach((ch, i) => {
+    const b = document.createElement("button"); b.className = "choice"; b.type = "button";
+    b.innerHTML = `<b>${i+1}. ${ch.label}</b><span>送出這個回應</span>`;
+    b.onclick = () => choose(i);
+    box.appendChild(b);
+  });
+  $("result").className = "result"; $("result").innerHTML = "";
+}
+function choose(i){
+  if(locked) return;
+  locked = true;
+  const c = customers[idx], ch = c.choices[i];
+  total++;
+  document.querySelectorAll("button.choice").forEach(b => b.disabled = true);
+  // 回饋動畫：收到 → 正在做 → 完成
+  $("lampRecv").classList.add("on");
+  if(ch.cls === "ok"){
+    setTimeout(()=>{ $("lampBusy").classList.add("on"); }, 350);
+    setTimeout(()=>{ $("lampDone").classList.add("on"); $("slot").classList.add("drop"); }, 850);
+    score++;
+  } else {
+    // 選錯：模擬客人卡住的沉默
+    logs.push(`${c.id}：${ch.label} → ${ch.fb}`);
+    $("log").innerHTML = `<b>無聲紀錄</b>：` + logs.map(x=>"・"+x).join("<br>");
+  }
+  const fb = $("feedback"); fb.className = "feedback show " + (ch.cls === "bad" ? "bad" : "ok");
+  fb.textContent = (ch.cls === "ok" ? "客人收到了：" : "客人卡住了：") + ch.fb;
+  $("next").classList.add("show");
+  $("next").textContent = idx < 2 ? "下一位客人 →" : "看三位客人的結果 →";
+  if(idx === 2){
+    // final dot
+  }
+}
+$("next").onclick = () => {
+  if(!locked) return;
+  if(idx < 2){ idx++; render(); }
+  else { finish(); }
+};
+function finish(){
+  const pct = Math.round(score / total * 100);
+  const box = $("result");
+  box.className = "result show";
+  let verdict = pct === 100 ? "三位客人都知道「收到了、正在做、做完了」。" : (pct >= 67 ? "多數客人收到了；但有人卡在沒有回饋的那一刻。" : "大多客人卡住了；不是他們不會用，是機器沒有告訴他們。");
+  box.innerHTML = `<h3>你讓 ${score} / ${total} 位客人安心</h3><p>${verdict}</p><p>${logs.length ? "卡住的紀錄：" + logs.map(x=>x.slice(0,60)).join("；") : "沒有任何客人卡住。"}</p><p>下次再玩：<button class="choice" style="margin-top:6px" onclick="restart()">重新當一次頭腦</button></p>`;
+  $("choices").innerHTML = ""; $("feedback").className = "feedback"; $("next").classList.remove("show");
+  $("sideTitle").textContent = "結果";
+  $("sideLead").textContent = "這三位客人都是照 W6 第 34 頁的三件事設計的：我收到了、我在做、我做完了。";
+}
+function restart(){ idx=0; score=0; total=0; logs=[]; $("log").innerHTML="<b>無聲紀錄</b>：目前沒有客人卡住。"; render(); }
+document.addEventListener("keydown", e => {
+  if(locked && e.key === "Enter" && $("next").classList.contains("show")){ $("next").click(); return; }
+  if(!locked && ["1","2","3"].includes(e.key)){ const i = Number(e.key)-1; if(customers[idx].choices[i]) choose(i); }
+});
+render();
+</script>
+</body>
+</html>
